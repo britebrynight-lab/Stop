@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v5
 
       - name: Set up Java
@@ -20,52 +20,26 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          if [ -z "$ANDROID_HOME" ]; then
-            echo "Android SDK not found"
-            exit 1
-          fi
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
+      - name: Install SDK packages
         run: |
-          yes | sdkmanager --licenses || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Extract project ZIP if needed
-        run: |
-          ZIP=$(find . -name "TileSolver-Phase1-AndroidStudio.zip" -not -path "./.git/*" -print -quit)
-          if [ -n "$ZIP" ]; then
-            mkdir -p extracted
-            unzip -o "$ZIP" -d extracted
-          fi
-
-      - name: Locate Android project
-        run: |
-          PROJECT=$(find . -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \) -not -path "./.git/*" -not -path "*/.gradle/*" -print -quit)
-          if [ -z "$PROJECT" ]; then
-            echo "Could not find Android project settings file"
-            exit 1
-          fi
-          echo "PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
-          echo "Found project: $PROJECT"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Build APK
         run: |
-          cd "$PROJECT_DIR"
+          cd TileSolver-Android
           gradle --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TileSolver-debug-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          path: TileSolver-Android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
